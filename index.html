@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Расписание</title>
+<meta name="claude:search" content="Личное расписание уроков, секций и тренировок с просмотром по неделям. Есть список дел и заметки на конкретную дату или бессрочно. Данные сохраняются отдельно для каждого пользователя. Похоже на школьный дневник или планировщик.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f6f7fb;--card:#fff;--tx:#1c2033;--mut:#6b7190;--ac:#4f6bed;--ac2:#e8ecff;--ok:#2e9e6a;--bd:#e1e4f0;--sec:#f08a24}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14161f;--card:#1e212e;--tx:#eceef7;--mut:#9aa0bd;--ac:#7f95ff;--ac2:#2a3050;--ok:#4cc990;--bd:#2d3145;--sec:#ffa64d}}
+:root[data-theme="dark"]{--bg:#14161f;--card:#1e212e;--tx:#eceef7;--mut:#9aa0bd;--ac:#7f95ff;--ac2:#2a3050;--ok:#4cc990;--bd:#2d3145;--sec:#ffa64d}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--card);border-bottom:1px solid var(--bd);z-index:5;display:flex;gap:6px;align-items:center;padding:8px 12px;flex-wrap:wrap}
+header b{font-size:17px;margin-right:auto}
+nav{display:flex;gap:4px}
+nav a{padding:7px 12px;border-radius:10px;color:var(--mut);text-decoration:none;font-weight:600}
+nav a.on{background:var(--ac2);color:var(--ac)}
+main{max-width:1000px;margin:0 auto;padding:14px 12px 60px}
+button,input,select,textarea{font:inherit;color:var(--tx)}
+button{border:1px solid var(--bd);background:var(--card);border-radius:10px;padding:7px 12px;cursor:pointer}
+button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+button.d{color:#d9455b}
+button.i{padding:4px 9px}
+input,select,textarea{width:100%;border:1px solid var(--bd);background:var(--bg);border-radius:10px;padding:8px 10px}
+.bar{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.bar h2{margin:0 auto;font-size:18px;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.day{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px}
+.day.today{border-color:var(--ac);box-shadow:0 0 0 2px var(--ac2)}
+.day h3{margin:0 0 6px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.day h3 small{color:var(--mut);font-weight:400}
+.it{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:10px;background:var(--bg);margin-top:5px;border-left:4px solid var(--ac)}
+.it.sec{border-left-color:var(--sec)}
+.it.tk{border-left-color:var(--ok)}
+.it.nt{border-left-color:var(--mut)}
+.it .t{font-size:12px;color:var(--mut);white-space:nowrap;min-width:84px}
+.it .m{flex:1;min-width:0;word-break:break-word}
+.it .m small{display:block;color:var(--mut)}
+.it.done .m{text-decoration:line-through;color:var(--mut)}
+.it input[type=checkbox]{width:18px;height:18px;flex:none}
+.empty{color:var(--mut);font-size:13px;padding:4px 2px}
+.sec-h{margin:18px 0 6px;color:var(--mut);font-weight:700;font-size:13px;text-transform:uppercase}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;cursor:pointer}
+.card p{margin:6px 0 0;white-space:pre-wrap;word-break:break-word;color:var(--mut)}
+dialog{border:1px solid var(--bd);border-radius:16px;background:var(--card);color:var(--tx);width:min(420px,92vw);padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog label{display:block;margin:9px 0 3px;color:var(--mut);font-size:13px}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+.act{display:flex;gap:8px;margin-top:14px;justify-content:flex-end}
+.hint{color:var(--mut);font-size:12px;margin-top:20px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+<b>📅 Расписание</b>
+<nav><a href="#home" data-p="home">Главная</a><a href="#tasks" data-p="tasks">Дела</a><a href="#notes" data-p="notes">Заметки</a></nav>
+</header>
+<main id="app"></main>
+<dialog id="dlg"><div id="dbody"></div></dialog>
+<script>
+const WD=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+const WDF=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
+const MO=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const MOn=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+let items={},db=null,base=null,off=0,page='home',ready=false;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const mon=o=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7)+o*7);return d};
+const list=k=>Object.values(items).filter(x=>x.kind===k);
+
+/* storage: per-user db, fallback to localStorage */
+function persist(o){
+  items[o.id]=o;
+  if(db){db.doc(base+o.id).set(o).catch(console.error)}else{try{localStorage.setItem('sch',JSON.stringify(items))}catch(e){}}
+}
+function remove(id){
+  delete items[id];
+  if(db){db.doc(base+id).delete().catch(console.error)}else{try{localStorage.setItem('sch',JSON.stringify(items))}catch(e){}}
+}
+function save(o){if(!o.id)o.id='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);persist(o);render()}
+
+async function init(){
+  render();
+  try{
+    const c=await claude.use('db'),u=await claude.use('user');
+    if(c&&u){
+      const id=await u.id();base='data/users/'+id+'/';db=c;
+      c.collection('data/users/'+id).onSnapshot(s=>{
+        const m={};s.docs.forEach(d=>{const v=d.data();if(v&&v.kind)m[d.id]=Object.assign({},v,{id:d.id})});
+        items=m;ready=true;if(!dlg.open)render();
+      },e=>{console.error(e)});
+      setTimeout(()=>{if(!ready){ready=true;render()}},10000);
+      return;
+    }
+  }catch(e){console.error(e)}
+  try{items=JSON.parse(localStorage.getItem('sch')||'{}')}catch(e){items={}}
+  ready=true;render();
+}
+
+/* dialog editor */
+const dlg=$('#dlg');
+const FIELDS={
+ slot:[['title','Название','text'],['cat','Тип','sel:school=Урок,section=Секция / тренировка'],['weekday','День недели','wd'],['times','','times'],['place','Кабинет / место','text']],
+ task:[['title','Что сделать','text'],['date','Дата (можно пусто — бессрочно)','date']],
+ note:[['title','Заголовок','text'],['text','Текст','area'],['date','Дата (можно пусто — бессрочно)','date']]
+};
+function edit(kind,o){
+  o=o||{};const isNew=!o.id;let h='<h3 style="margin:0">'+({slot:'Занятие',task:'Дело',note:'Заметка'}[kind])+'</h3>';
+  for(const[k,l,t]of FIELDS[kind]){
+    if(t==='times')h+='<div class="row"><div><label>Начало</label><input type="time" id="f_start" value="'+esc(o.start||'08:30')+'"></div><div><label>Конец</label><input type="time" id="f_end" value="'+esc(o.end||'09:15')+'"></div></div>';
+    else if(t==='wd')h+='<label>'+l+'</label><select id="f_weekday">'+WDF.map((n,i)=>'<option value="'+i+'"'+(+o.weekday===i?' selected':'')+'>'+n+'</option>').join('')+'</select>';
+    else if(t.startsWith('sel:'))h+='<label>'+l+'</label><select id="f_'+k+'">'+t.slice(4).split(',').map(p=>{const[v,n]=p.split('=');return'<option value="'+v+'"'+((o[k]||'school')===v?' selected':'')+'>'+n+'</option>'}).join('')+'</select>';
+    else if(t==='area')h+='<label>'+l+'</label><textarea rows="5" id="f_'+k+'">'+esc(o[k])+'</textarea>';
+    else h+='<label>'+l+'</label><input type="'+t+'" id="f_'+k+'" value="'+esc(o[k])+'">';
+  }
+  h+='<div class="act">'+(isNew?'':'<button class="d" id="bdel" style="margin-right:auto">Удалить</button>')+'<button id="bcan">Отмена</button><button class="p" id="bsave">Сохранить</button></div>';
+  $('#dbody').innerHTML=h;dlg.showModal();
+  $('#bcan').onclick=()=>dlg.close();
+  if(!isNew)$('#bdel').onclick=()=>{remove(o.id);dlg.close();render()};
+  $('#bsave').onclick=()=>{
+    const n=Object.assign({},o,{kind});
+    for(const[k,,t]of FIELDS[kind]){
+      if(t==='times'){n.start=$('#f_start').value;n.end=$('#f_end').value}
+      else n[k]=$('#f_'+k).value;
+    }
+    n.weekday=kind==='slot'?+n.weekday:n.weekday;
+    if(!String(n.title||'').trim()){$('#f_title').focus();return}
+    if(kind==='task'&&n.done===undefined)n.done=false;
+    dlg.close();save(n);
+  };
+}
+
+/* pages */
+function itemRow(o){
+  if(o.kind==='slot')return'<div class="it '+(o.cat==='section'?'sec':'')+'" data-e="'+o.id+'"><div class="t">'+esc(o.start)+'–'+esc(o.end)+'</div><div class="m">'+esc(o.title)+(o.place?'<small>'+esc(o.place)+'</small>':'')+'</div></div>';
+  if(o.kind==='task')return'<div class="it tk '+(o.done?'done':'')+'"><input type="checkbox" data-c="'+o.id+'"'+(o.done?' checked':'')+'><div class="m" data-e="'+o.id+'" style="cursor:pointer">'+esc(o.title)+'</div></div>';
+  return'<div class="it nt" data-e="'+o.id+'" style="cursor:pointer"><div class="m">📝 '+esc(o.title)+'</div></div>';
+}
+function home(){
+  const m=mon(off),end=new Date(m);end.setDate(end.getDate()+6);
+  const td=ymd(new Date());
+  let t=m.getDate()+' '+MO[m.getMonth()]+' — '+end.getDate()+' '+MO[end.getMonth()]+' '+end.getFullYear();
+  let h='<div class="bar"><button data-w="-1">←</button><h2>'+t+'<div style="font-size:12px;color:var(--mut);font-weight:400">'+MOn[m.getMonth()]+(m.getMonth()!==end.getMonth()?' / '+MOn[end.getMonth()]:'')+'</div></h2><button data-w="0">Сегодня</button><button data-w="1">→</button></div><div class="grid">';
+  for(let i=0;i<7;i++){
+    const d=new Date(m);d.setDate(m.getDate()+i);const k=ymd(d);
+    const sl=list('slot').filter(x=>+x.weekday===i).sort((a,b)=>a.start>b.start?1:-1);
+    const tk=list('task').filter(x=>x.date===k),nt=list('note').filter(x=>x.date===k);
+    h+='<div class="day'+(k===td?' today':'')+'"><h3><span>'+WDF[i]+' <small>'+d.getDate()+' '+MO[d.getMonth()]+'</small></span><span><button class="i" data-add="slot" data-wd="'+i+'" title="Добавить занятие">＋</button></span></h3>';
+    h+=(sl.length?sl.map(itemRow).join(''):'<div class="empty">Занятий нет</div>')+tk.map(itemRow).join('')+nt.map(itemRow).join('');
+    h+='<div style="margin-top:7px;display:flex;gap:6px"><button class="i" data-add="task" data-date="'+k+'">+ дело</button><button class="i" data-add="note" data-date="'+k+'">+ заметка</button></div></div>';
+  }
+  return h+'</div><div class="hint">Занятия повторяются каждую неделю. Дела и заметки привязаны к дате.</div>';
+}
+function tasksPage(){
+  const all=list('task');
+  const grp=(arr)=>arr.length?arr.map(itemRow).join(''):'<div class="empty">Пусто</div>';
+  const und=all.filter(x=>!x.date&&!x.done),dated=all.filter(x=>x.date&&!x.done).sort((a,b)=>a.date>b.date?1:-1),done=all.filter(x=>x.done);
+  const fd=x=>{const d=parse(x.date);return itemRow(x).replace('<div class="m" data-e','<div class="m" data-e').replace(esc(x.title)+'</div>',esc(x.title)+'<small>'+WD[(d.getDay()+6)%7]+', '+d.getDate()+' '+MO[d.getMonth()]+'</small></div>')};
+  return'<div class="bar"><h2>Список дел</h2><button class="p" data-add="task">+ Добавить</button></div><div class="sec-h">Бессрочные</div>'+grp(und)+'<div class="sec-h">С датой</div>'+(dated.length?dated.map(fd).join(''):'<div class="empty">Пусто</div>')+'<div class="sec-h">Выполнено</div>'+(done.length?done.map(x=>x.date?fd(x):itemRow(x)).join('')+'<div style="margin-top:8px"><button class="d i" data-clr>Очистить выполненные</button></div>':'<div class="empty">Пусто</div>');
+}
+function notesPage(){
+  const n=list('note').sort((a,b)=>(a.date||'9')>(b.date||'9')?1:-1);
+  const c=x=>'<div class="card" data-e="'+x.id+'"><b>'+esc(x.title)+'</b><div style="font-size:12px;color:var(--mut)">'+(x.date?(d=>d.getDate()+' '+MO[d.getMonth()]+' '+d.getFullYear())(parse(x.date)):'бессрочно')+'</div><p>'+esc(x.text)+'</p></div>';
+  return'<div class="bar"><h2>Заметки</h2><button class="p" data-add="note">+ Добавить</button></div>'+(n.length?'<div class="cards">'+n.map(c).join('')+'</div>':'<div class="empty">Заметок пока нет</div>');
+}
+function render(){
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.p===page));
+  const sc=scrollY;
+  $('#app').innerHTML=!ready?'<div class="empty">Загрузка…</div>':page==='tasks'?tasksPage():page==='notes'?notesPage():home();
+  scrollTo(0,sc);
+}
+$('#app').addEventListener('click',e=>{
+  const t=e.target.closest('[data-w],[data-add],[data-e],[data-clr]');if(!t)return;
+  if(t.dataset.w!==undefined){off=t.dataset.w==='0'?0:off+ +t.dataset.w;render()}
+  else if(t.dataset.add){const k=t.dataset.add;edit(k,k==='slot'?{weekday:+t.dataset.wd||0}:{date:t.dataset.date||''})}
+  else if(t.dataset.e){const o=items[t.dataset.e];if(o)edit(o.kind,o)}
+  else if(t.dataset.clr){list('task').filter(x=>x.done).forEach(x=>remove(x.id));render()}
+});
+$('#app').addEventListener('change',e=>{
+  const c=e.target.dataset.c;if(c&&items[c]){persist(Object.assign({},items[c],{done:e.target.checked}));render()}
+});
+function route(){const h=location.hash.slice(1);page=['tasks','notes'].includes(h)?h:'home';render()}
+addEventListener('hashchange',route);
+page=['tasks','notes'].includes(location.hash.slice(1))?location.hash.slice(1):'home';
+init();
+</script>
+</body>
+</html>
